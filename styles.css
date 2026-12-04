@@ -1,0 +1,217 @@
+/* =====================================================================
+   styles.css — LOOK AND LAYOUT
+   ---------------------------------------------------------------------
+   Colors are defined once at the top as "variables" so they're easy to
+   change. Every text color was picked to be readable on its background
+   (WCAG AA contrast). Flags always include words, never color alone.
+   ===================================================================== */
+
+:root {
+  --ink: #1d2330;          /* main text */
+  --muted: #545d6e;        /* secondary text */
+  --paper: #f5f6f8;        /* page background */
+  --card: #ffffff;         /* card background */
+  --line: #d6dae1;         /* borders */
+  --brand: #1f4e79;        /* top bar and primary buttons */
+  --brand-dark: #163a5a;
+  --focus: #f2a900;        /* keyboard focus ring */
+
+  --red-bg: #fde8e8;   --red-ink: #9b1c1c;
+  --amber-bg: #fff4d6; --amber-ink: #7a4b00;
+  --green-bg: #e3f4e8; --green-ink: #1e6b3a;
+  --blue-bg: #e6effa;  --blue-ink: #1f4e79;
+  --gray-bg: #eceef2;  --gray-ink: #3d4452;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+h1 { font-size: 1.5rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.2rem; margin: 0 0 0.75rem; }
+h3 { font-size: 1rem; margin: 1.25rem 0 0.5rem; }
+a { color: var(--brand); }
+
+/* Visible focus ring for keyboard users */
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, main:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+main:focus { outline: none; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+.skip-link { position: absolute; left: -999px; top: 0; background: #fff; padding: 0.5rem 1rem; z-index: 10; }
+.skip-link:focus { left: 1rem; }
+[hidden] { display: none !important; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+
+/* ---------- Top bar ---------- */
+.topbar {
+  background: var(--brand);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  padding: 0.75rem 1rem;
+}
+.brand { display: flex; align-items: center; gap: 0.6rem; color: #fff; text-decoration: none; }
+.logo { width: 2.4rem; height: 2.4rem; flex: none; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand-text strong { font-size: 1.15rem; letter-spacing: 0.01em; }
+.brand-text span { font-size: 0.8rem; opacity: 0.9; }
+.viewas { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.viewas label { font-weight: 600; }
+.viewas select { max-width: 16rem; }
+.viewas-name { font-size: 0.9rem; }
+.mainnav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
+.mainnav a { color: #fff; text-decoration: none; padding: 0.35rem 0.7rem; border-radius: 6px; }
+.mainnav a:hover { background: var(--brand-dark); }
+.mainnav a[aria-current="page"] { background: #fff; color: var(--brand); font-weight: 600; }
+.btn-reset { margin-left: auto; background: transparent; color: #fff; border-color: #fff; }
+
+.confirm {
+  background: var(--amber-bg); color: var(--amber-ink);
+  border-bottom: 2px solid var(--amber-ink);
+  padding: 0.75rem 1rem;
+}
+.confirm p { margin: 0 0 0.5rem; }
+
+/* ---------- Page layout ---------- */
+main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+.footer { max-width: 1100px; margin: 0 auto; padding: 1rem; color: var(--muted); font-size: 0.85rem; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.card-red { border: 2px solid var(--red-ink); }
+.intro { margin-bottom: 1rem; }
+.intro p { max-width: 70ch; }
+.hint { background: var(--blue-bg); padding: 0.5rem 0.75rem; border-radius: 6px; }
+
+/* ---------- Buttons ---------- */
+.btn {
+  font: inherit;
+  border: 1px solid var(--brand);
+  background: #fff;
+  color: var(--brand);
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.btn:hover { background: var(--blue-bg); }
+.btn-primary { background: var(--brand); color: #fff; }
+.btn-primary:hover { background: var(--brand-dark); }
+.btn-secondary { border-color: var(--red-ink); color: var(--red-ink); }
+.btn-secondary:hover { background: var(--red-bg); }
+.btn-small { padding: 0.3rem 0.7rem; font-size: 0.875rem; }
+.btn-reset:hover { background: var(--brand-dark); }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0.25rem; }
+.linklike { font: inherit; background: none; border: none; color: var(--brand); text-decoration: underline; cursor: pointer; padding: 0; }
+
+/* ---------- Messages ---------- */
+.flash { padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-weight: 600; }
+.flash-ok { background: var(--green-bg); color: var(--green-ink); }
+.flash-warn { background: var(--amber-bg); color: var(--amber-ink); }
+.banner { background: var(--red-bg); color: var(--red-ink); padding: 0.75rem 1rem; border-radius: 8px; margin: 0 0 1rem; }
+.banner-info { background: var(--amber-bg); color: var(--amber-ink); }
+.error { color: var(--red-ink); font-weight: 600; min-height: 1em; margin: 0.5rem 0; }
+
+/* ---------- Tables (scroll sideways on small screens) ---------- */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+th, td { text-align: left; padding: 0.55rem 0.6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { background: var(--gray-bg); font-weight: 600; white-space: nowrap; }
+td input, td select { width: 100%; min-width: 8rem; }
+
+/* ---------- Status badges and flags ---------- */
+.badge, .flag, .state {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge { background: var(--blue-bg); color: var(--blue-ink); }
+.status-submitted { background: var(--green-bg); color: var(--green-ink); }
+.status-notPursued, .status-declined { background: var(--gray-bg); color: var(--gray-ink); }
+.status-goNoGo { background: var(--amber-bg); color: var(--amber-ink); }
+
+.flag-red { background: var(--red-ink); color: #fff; }
+.flag-late, .state-late, .state-lateIntake { background: var(--red-bg); color: var(--red-ink); }
+.flag-risk, .state-atRisk { background: var(--amber-bg); color: var(--amber-ink); }
+.flag-ok, .state-done { background: var(--green-bg); color: var(--green-ink); }
+.flag-none, .state-upcoming, .state-closed { background: var(--gray-bg); color: var(--gray-ink); }
+
+/* ---------- Dashboard pipeline (status filter) ---------- */
+.pipeline { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+.chip {
+  font: inherit; font-size: 0.85rem;
+  border: 1px solid var(--line); background: #fff; color: var(--ink);
+  border-radius: 999px; padding: 0.25rem 0.7rem; cursor: pointer;
+}
+.chip span { background: var(--gray-bg); border-radius: 999px; padding: 0 0.45rem; margin-left: 0.25rem; }
+.chip[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+.chip[aria-pressed="true"] span { background: #fff; color: var(--brand); }
+
+/* ---------- Proposal detail ---------- */
+.proposal-head h1 { margin-bottom: 0.25rem; }
+.head-line { margin: 0 0 0.75rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.5rem 1.5rem; margin: 0; }
+.facts dt { font-weight: 600; font-size: 0.85rem; color: var(--muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.reasons { margin: 0.75rem 0 0; padding-left: 1.2rem; color: var(--red-ink); }
+.action-panel { border-left: 5px solid var(--brand); }
+.plain { list-style: none; padding: 0; margin: 0; }
+.plain li { padding: 0.3rem 0; }
+.check.amber { background: var(--amber-bg); color: var(--amber-ink); padding: 0.3rem 0.5rem; border-radius: 6px; margin-bottom: 0.25rem; }
+.why { margin: 0.2rem 0 0 1.6rem; font-style: italic; }
+.log { padding-left: 1.4rem; }
+.log li, .notes li { margin-bottom: 0.6rem; }
+
+/* ---------- Forms ---------- */
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 1rem; padding: 0.75rem 1rem; }
+legend { font-weight: 600; padding: 0 0.3rem; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0 1rem; }
+.field { margin-bottom: 0.75rem; }
+.field label, .field .label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 0.2rem; }
+.field.check { display: flex; align-items: flex-start; gap: 0.5rem; }
+.field.check label { font-weight: normal; margin: 0; }
+input, select, textarea {
+  font: inherit;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid #8a93a3;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
+input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin-top: 0.2rem; flex: none; }
+.topbar select { width: auto; }
+.readout { margin: 0; padding: 0.45rem 0; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  .topbar { gap: 0.5rem; }
+  .btn-reset { margin-left: 0; }
+  .viewas select { max-width: 100%; }
+  main { padding: 0.75rem; }
+  .card { padding: 0.85rem; }
+}

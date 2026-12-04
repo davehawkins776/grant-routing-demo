@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steward WELL · Grant Desk (Demo)</title>
+  <!-- Browser-tab icon: the same drop-and-check logo as the top bar -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f4e79'/%3E%3Cpath d='M16 5C16 5 8 14.5 8 20a8 8 0 0 0 16 0C24 14.5 16 5 16 5Z' fill='%23fff'/%3E%3Cpath d='M12 20.2l2.9 2.9 5.3-5.8' fill='none' stroke='%231f4e79' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <meta name="description" content="A demo of one place to run a grant office's pre-award process: intake, approvals, development, final approval and routing, with every deadline counted back from the sponsor's due date.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Lets keyboard users jump past the top bar -->
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <!-- Logo and name. The logo is drawn right here (SVG), so there's no image file. -->
+    <a class="brand" href="#dashboard" aria-label="Steward WELL, go to the dashboard">
+      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#fff"/>
+        <path d="M16 5C16 5 8 14.5 8 20a8 8 0 0 0 16 0C24 14.5 16 5 16 5Z" fill="#1f4e79"/>
+        <path d="M12 20.2l2.9 2.9 5.3-5.8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="brand-text">
+        <strong>Steward WELL</strong>
+        <span>Grant pre-award routing · public demo</span>
+        <span id="demoDate"></span>
+      </span>
+    </a>
+
+    <!-- "View as": pick a role, then a person when there's more than one -->
+    <div class="viewas">
+      <label for="viewRole">View as</label>
+      <select id="viewRole"></select>
+      <label for="viewPerson" class="sr-only">Person</label>
+      <select id="viewPerson"></select>
+      <span id="viewPersonOnly" class="viewas-name"></span>
+    </div>
+
+    <nav class="mainnav" aria-label="Main">
+      <a href="#dashboard">Dashboard</a>
+      <a href="#intake">Intake</a>
+      <a href="#funders">Funders</a>
+      <a href="#settings">Settings</a>
+    </nav>
+
+    <button type="button" id="resetBtn" class="btn btn-small btn-reset">Reset demo</button>
+  </header>
+
+  <!-- The on-screen "Are you sure?" step for Reset demo -->
+  <div id="resetConfirm" class="confirm" role="alertdialog" aria-labelledby="resetTitle" hidden>
+    <p id="resetTitle"><strong>Reset the demo?</strong> This replaces all proposals, funders and Settings with the original sample data.</p>
+    <button type="button" id="resetYes" class="btn btn-primary">Yes, reset</button>
+    <button type="button" id="resetNo" class="btn">Cancel</button>
+  </div>
+
+  <!-- app.js draws each screen in here -->
+  <main id="main" tabindex="-1"></main>
+
+  <footer class="footer">
+    Demo only: made-up people and proposals, real public funders. Saved in your browser, nowhere else.
+  </footer>
+
+  <!-- Order matters: dates first, then rules, then sample data, then the screens -->
+  <script src="dates.js"></script>
+  <script src="workflow.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

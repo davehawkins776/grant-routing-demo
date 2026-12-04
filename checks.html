@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Self-test · Steward WELL (Demo)</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .result { border-left: 6px solid var(--line); }
+    .result.pass { border-left-color: var(--green-ink); }
+    .result.fail { border-left-color: var(--red-ink); }
+    .result h2 { display: flex; gap: 0.6rem; align-items: baseline; flex-wrap: wrap; }
+    .result ul { margin: 0.25rem 0 0; padding-left: 1.2rem; }
+    .ok { color: var(--green-ink); }
+    .bad { color: var(--red-ink); font-weight: 600; }
+    .summary { font-size: 1.2rem; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-text"><strong>Steward WELL</strong><span>Self-test page</span></span></div>
+    <nav class="mainnav" aria-label="Main"><a href="index.html">Back to the demo</a></nav>
+  </header>
+  <main id="main">
+    <section class="card">
+      <h1>Self-test: Section 11 checks</h1>
+      <p>This page runs every "Done" check from the build request against the real rules in
+        <code>dates.js</code> and <code>workflow.js</code>. It uses its own test proposals and a fixed
+        calendar (fall 2026), so the results are the same on any day. It does not touch the demo's saved data.</p>
+      <p id="summary" class="summary" role="status">Running…</p>
+    </section>
+    <div id="results"></div>
+  </main>
+
+  <script src="dates.js"></script>
+  <script src="workflow.js"></script>
+  <script src="data.js"></script>
+  <script>
+  /* ===================================================================
+     Test helpers
+     =================================================================== */
+
+  // Fresh default Settings, built as if "today" were Sept 1, 2026.
+  function freshSettings() {
+    DemoClock.fixed = "2026-09-01T10:00";
+    return defaultSettings();
+  }
+
+  // An intake with sensible defaults; pass only what the test cares about.
+  function intake(overrides) {
+    var base = {
+      proposerId: "fac1", proposerRole: "Associate Professor", department: "Teacher Education",
+      supervisorId: "chair1", piId: "fac1", piName: "Dr. Dana Kim",
+      opportunity: "Test proposal", funderId: "test", funderName: "Test funder", funderType: "Federal",
+      guidelinesLink: "", sponsorDeadline: "2026-12-21", amount: 100000, idea: "", program: "",
+      match: "No", limitedSubmission: false, newFunder: false, portalRegistration: false,
+      eligibilityQuestion: false, advancementOnlyInfo: false, corpMatch: false, advLetters: false,
+      multiFunder: false, leaderInitiated: "", meetingTimes: ""
+    };
+    for (var k in overrides) base[k] = overrides[k];
+    return base;
+  }
+
+  // Create a proposal as if the intake arrived on a given day.
+  function make(settings, overrides, arrivedAt) {
+    DemoClock.fixed = arrivedAt || "2026-09-01T10:00";
+    return createProposal("T1", intake(overrides), settings);
+  }
+
+  // Do an action and stop the test if it isn't allowed.
+  function act(p, action, who, settings, notes) {
+    var r = doAction(p, action, who, settings, notes || "");
+    if (!r.ok) throw new Error("Couldn't do '" + action + "' as " + who + ": " + r.error);
+  }
+
+  // Walk a normal proposal through to Gate 2 approval.
+  function throughGate2(p, s, gate2Signer) {
+    act(p, "approve", "chair1", s);          // Supervisor
+    act(p, "approve", "dean1", s);           // Gate 1
+    act(p, "sendToGate2", "gm1", s);         // Draft to the Dean
+    act(p, "approve", gate2Signer || "dean1", s); // Gate 2
+  }
+
+  function due(p, s, key) { return milestoneDue(p, s, key); }
+
+  /* ===================================================================
+     The checks. Each returns a list of [what we expected, true/false].
+     =================================================================== */
+  var CHECKS = [
+
+    { n: 1, title: "Sponsored Programs lane: match Yes or Unsure, or limited submission → intake threshold moves from 6 weeks to 8", run: function () {
+      var s = freshSettings();
+      var D = "2026-12-21";
+      var plain = make(s, {}), yes = make(s, { match: "Yes" }), unsure = make(s, { match: "Unsure" }), limited = make(s, { limitedSubmission: true });
+      var onTime = make(s, {}, "2026-11-02T10:00");
+      var lateWithMatch = make(s, { match: "Yes" }, "2026-11-02T10:00");
+      return [
+        ["No trigger: intake due 6 weeks out (" + weeksOut(D, 6, s.holidays) + ")", due(plain, s, "intake") === weeksOut(D, 6, s.holidays)],
+        ["Match Yes: intake due 8 weeks out", due(yes, s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Match Unsure: intake due 8 weeks out", due(unsure, s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Limited submission: intake due 8 weeks out", due(limited, s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Intake on Nov 2 with no trigger is on time (goes to Supervisor)", onTime.status === "supervisor"],
+        ["Same intake with a match is late (goes to go / no-go)", lateWithMatch.status === "goNoGo"],
+        ["Advancement-lane triggers (new funder) don't change the federal threshold", due(make(s, { newFunder: true }), s, "intake") === weeksOut(D, 6, s.holidays)]
+      ];
+    }},
+
+    { n: 2, title: "Advancement lane: new funder, portal registration or eligibility question → intake threshold moves from 6 weeks to 8", run: function () {
+      var s = freshSettings();
+      var D = "2026-12-21", corp = { funderType: "Corporate" };
+      function with_(extra) { var o = { funderType: "Corporate" }; for (var k in extra) o[k] = extra[k]; return make(s, o); }
+      return [
+        ["No trigger: intake due 6 weeks out", due(make(s, corp), s, "intake") === weeksOut(D, 6, s.holidays)],
+        ["New funder: 8 weeks out", due(with_({ newFunder: true }), s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Portal registration: 8 weeks out", due(with_({ portalRegistration: true }), s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Eligibility question: 8 weeks out", due(with_({ eligibilityQuestion: true }), s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Foundation funder works the same way", due(make(s, { funderType: "Foundation", newFunder: true }), s, "intake") === weeksOut(D, 8, s.holidays)],
+        ["Sponsored Programs triggers (match) don't change the Advancement threshold", due(with_({ match: "Yes" }), s, "intake") === weeksOut(D, 6, s.holidays)]
+      ];
+    }},
+
+    { n: 3, title: "A milestone in Thanksgiving week, winter break or spring break → moves to the previous working day; holiday days don't count as business days", run: function () {
+      var s = freshSettings(), H = s.holidays;
+      return [
+        ["Default Thanksgiving week 2026 is Nov 23–27", H.some(function (h) { return h.start === "2026-11-23" && h.end === "2026-11-27"; })],
+        ["Default spring break 2027 is Mar 8–12 (2nd full week of March)", H.some(function (h) { return h.start === "2027-03-08" && h.end === "2027-03-12"; })],
+        ["1 week before Wed Dec 2 lands on Nov 25 (Thanksgiving) → moves to Fri Nov 20", weeksOut("2026-12-02", 1, H) === "2026-11-20"],
+        ["1 week before Wed Jan 6 lands on Dec 30 (winter break) → moves to Wed Dec 23", weeksOut("2027-01-06", 1, H) === "2026-12-23"],
+        ["1 week before Wed Mar 17 lands on Mar 10 (spring break) → moves to Fri Mar 5", weeksOut("2027-03-17", 1, H) === "2027-03-05"],
+        ["2 business days before Tue Dec 1 skip Thanksgiving week → Fri Nov 20", businessDaysOut("2026-12-01", 2, H) === "2026-11-20"],
+        ["Weekends move too: 1 week before Sun Dec 13 → Fri Dec 4", weeksOut("2026-12-13", 1, H) === "2026-12-04"]
+      ];
+    }},
+
+    { n: 4, title: "Match Yes or Unsure → a match request due 4 weeks out; Chair, Dean, AVP for Research and Provost signatures tracked separately and checked off by the Grant Manager", run: function () {
+      var s = freshSettings(), D = "2026-12-21";
+      var p = make(s, { match: "Yes" });
+      var keys = ["matchChair", "matchDean", "matchAVP", "matchProvost"];
+      var list = milestones(p, s);
+      var four = list.filter(function (m) { return keys.indexOf(m.key) !== -1; });
+      var unsure = milestones(make(s, { match: "Unsure" }), s).filter(function (m) { return keys.indexOf(m.key) !== -1; });
+      var none = milestones(make(s, { match: "No" }), s).filter(function (m) { return keys.indexOf(m.key) !== -1; });
+      var gmOk = toggleCheck(p, "matchAVP", "gm1", s).ok;
+      var chairTry = toggleCheck(p, "matchChair", "chair1", s).ok;
+      return [
+        ["Four separate signature items are created", four.length === 4],
+        ["All four are due 4 weeks out (" + weeksOut(D, 4, s.holidays) + ")", four.every(function (m) { return m.due === weeksOut(D, 4, s.holidays); })],
+        ["Match Unsure creates them too", unsure.length === 4],
+        ["Match No creates none", none.length === 0],
+        ["The Grant Manager can check one off (AVP for Research)", gmOk && !!p.checks.matchAVP],
+        ["Checking one off doesn't check the others", !p.checks.matchProvost && !p.checks.matchChair],
+        ["Someone else (the Chair) can't check them off", chairTry === false]
+      ];
+    }},
+
+    { n: 5, title: "Gate 2 not acted on → banner for the Grant Manager 3 business days before it's due, and for the Associate Dean 1 business day before", run: function () {
+      var s = freshSettings();
+      // Deadline Fri Nov 13 → Gate 2 due Fri Nov 6, 9:00 AM.
+      var p = make(s, { sponsorDeadline: "2026-11-13" });
+      act(p, "approve", "chair1", s); act(p, "approve", "dean1", s); act(p, "sendToGate2", "gm1", s);
+      function banners(who, day) { DemoClock.fixed = day + "T10:00"; return escalationBanners([p], who, s).length; }
+      var gmMon = banners("gm1", "2026-11-02"), gmTue = banners("gm1", "2026-11-03");
+      var adWed = banners("ad1", "2026-11-04"), adThu = banners("ad1", "2026-11-05");
+      // If the Associate Dean is the PI, the Dean gets that banner instead.
+      var p2 = make(s, { sponsorDeadline: "2026-11-13", piId: "ad1" });
+      act(p2, "approve", "chair1", s); act(p2, "approve", "dean1", s); act(p2, "sendToGate2", "gm1", s);
+      DemoClock.fixed = "2026-11-05T10:00";
+      var deanGets = escalationBanners([p2], "dean1", s).length, adGets = escalationBanners([p2], "ad1", s).length;
+      // Once Gate 2 is approved, the banners stop.
+      act(p, "approve", "dean1", s);
+      var afterApproval = banners("gm1", "2026-11-05");
+      return [
+        ["Gate 2 due date is Fri Nov 6", due(p, s, "gate2") === "2026-11-06"],
+        ["Grant Manager: no banner on Mon Nov 2 (4 business days before)", gmMon === 0],
+        ["Grant Manager: banner on Tue Nov 3 (3 business days before)", gmTue === 1],
+        ["Associate Dean: no banner on Wed Nov 4", adWed === 0],
+        ["Associate Dean: banner on Thu Nov 5 (1 business day before)", adThu === 1],
+        ["If the Associate Dean is the PI, the Dean gets the banner instead", deanGets === 1 && adGets === 0],
+        ["No banner once Gate 2 is approved", afterApproval === 0]
+      ];
+    }},
+
+    { n: 6, title: "Budget justification or either IPF signature missing at Friday 9:00 AM one week before a Sponsored Programs deadline → red, and it can't move to Ready for Sponsored Programs", run: function () {
+      var s = freshSettings();
+      var p = make(s, { sponsorDeadline: "2026-11-13" });
+      throughGate2(p, s);
+      act(p, "signIpfChair", "chair1", s);
+      toggleCheck(p, "budgetJustification", "gm1", s);
+      DemoClock.fixed = "2026-11-06T08:59";
+      var redBefore = isRed(p, s);
+      DemoClock.fixed = "2026-11-06T09:00";
+      var redAt = isRed(p, s);
+      var stuck = p.status === "approved";
+      var flagged = flagsFor(p, s).red;
+      act(p, "signIpfDean", "dean1", s);
+      // A second item missing only the budget justification is red too.
+      DemoClock.fixed = "2026-09-01T10:00";
+      var q = make(s, { sponsorDeadline: "2026-11-13" });
+      throughGate2(q, s);
+      act(q, "signIpfChair", "chair1", s); act(q, "signIpfDean", "dean1", s);
+      DemoClock.fixed = "2026-11-06T09:30";
+      return [
+        ["Not red at 8:59 AM Friday", redBefore === false],
+        ["Red at 9:00 AM Friday with the Dean's IPF missing", redAt === true && flagged === true],
+        ["Stays at Approved for submission (can't move on)", stuck],
+        ["Once the Dean signs, it moves to Ready for Sponsored Programs and isn't red", p.status === "readySPO" && !isRed(p, s)],
+        ["Missing only the budget justification → red, still Approved for submission", isRed(q, s) && q.status === "approved"]
+      ];
+    }},
+
+    { n: 7, title: "The budget or indirect rate is edited after Gate 2 → back to Gate 2, and the Dean's IPF signature is cleared", run: function () {
+      var s = freshSettings();
+      var p = make(s, {});
+      throughGate2(p, s);
+      act(p, "signIpfChair", "chair1", s); act(p, "signIpfDean", "dean1", s); toggleCheck(p, "budgetJustification", "gm1", s);
+      var wasReady = p.status === "readySPO";
+      var edited = JSON.parse(JSON.stringify(p.packet));
+      edited.narrative = "New narrative";
+      var r1 = editPacket(p, edited, "fac1", s);
+      var noResetForText = !r1.reset && p.status === "readySPO";
+      edited = JSON.parse(JSON.stringify(p.packet));
+      edited.budget.travel = 5000;
+      var r2 = editPacket(p, edited, "fac1", s);
+      // Indirect rate on another item, edited by the Grant Manager, while returned by Sponsored Programs.
+      var q = make(s, {});
+      throughGate2(q, s);
+      act(q, "signIpfChair", "chair1", s); act(q, "signIpfDean", "dean1", s); toggleCheck(q, "budgetJustification", "gm1", s);
+      act(q, "return", "spo1", s, "Fix the rate");
+      var e2 = JSON.parse(JSON.stringify(q.packet)); e2.indirectRate = 48;
+      editPacket(q, e2, "gm1", s);
+      return [
+        ["Started at Ready for Sponsored Programs", wasReady],
+        ["A non-budget edit doesn't reset anything", noResetForText],
+        ["Budget edit by the proposer: back to Gate 2", r2.reset && p.status === "gate2" && !p.gate2Approved],
+        ["The Dean's IPF signature is cleared", p.ipf.dean === null],
+        ["The Chair's IPF signature stays", !!p.ipf.chair],
+        ["The change log records who changed what", p.changeLog.some(function (c) { return c.field === "Budget: Travel" && c.by === "fac1"; })],
+        ["Indirect rate edit while returned: back to Gate 2 (wins over the return rule)", q.status === "gate2" && q.returned === null && q.ipf.dean === null]
+      ];
+    }},
+
+    { n: 8, title: "A Chair submits a proposal where they're the PI → it skips the Chair and goes to Gate 1", run: function () {
+      var s = freshSettings();
+      var p = make(s, { proposerId: "chair3", supervisorId: "chair3", piId: "chair3" });
+      var q = make(s, { proposerId: "chair2", supervisorId: "chair2", piId: "fac2" });
+      return [
+        ["Chair as PI goes straight to Gate 1", p.status === "gate1"],
+        ["The Chair can't approve it", availableActions(p, "chair3", s).indexOf("approve") === -1],
+        ["The Dean and Associate Dean can", availableActions(p, "dean1", s).indexOf("approve") !== -1 && availableActions(p, "ad1", s).indexOf("approve") !== -1],
+        ["A Chair who is only the proposer is skipped too", q.status === "gate1"]
+      ];
+    }},
+
+    { n: 9, title: "A federal proposal clears Gate 2 with a complete budget package → Ready for Sponsored Programs; Sponsored Programs submits → Submitted", run: function () {
+      var s = freshSettings();
+      var p = make(s, {});
+      act(p, "approve", "chair1", s); act(p, "approve", "dean1", s); act(p, "sendToGate2", "gm1", s);
+      act(p, "signIpfChair", "chair1", s); act(p, "signIpfDean", "dean1", s); toggleCheck(p, "budgetJustification", "gm1", s);
+      var beforeGate2 = p.status;
+      act(p, "approve", "dean1", s);
+      var ready = p.status;
+      var gmCantSubmit = availableActions(p, "gm1", s).indexOf("submit") === -1;
+      act(p, "submit", "spo1", s);
+      return [
+        ["Signing the package early doesn't skip Gate 2", beforeGate2 === "gate2"],
+        ["Gate 2 approval → Ready for Sponsored Programs", ready === "readySPO"],
+        ["Only Sponsored Programs can submit it", gmCantSubmit],
+        ["Sponsored Programs submits → Submitted", p.status === "submitted"]
+      ];
+    }},
+
+    { n: 10, title: "A foundation proposal needs portal access only Advancement has → With Advancement; Advancement submits", run: function () {
+      var s = freshSettings();
+      var p = make(s, { funderType: "Foundation", advancementOnlyInfo: true });
+      throughGate2(p, s);
+      var withAdv = p.status === "withAdv";
+      act(p, "submit", "adv1", s);
+      var q = make(s, { funderType: "Corporate" });
+      throughGate2(q, s);
+      return [
+        ["Gate 2 approval hands it straight to Advancement", withAdv],
+        ["Advancement submits → Submitted", p.status === "submitted"],
+        ["Without that need: Grant Manager submitting, Advancement notified", q.status === "gmSubmitting" && !!q.checks.finalToAdv]
+      ];
+    }},
+
+    { n: 11, title: "A reviewer clicks Return or Decline with no notes → error \"Please leave feedback for the return.\" Nothing changes", run: function () {
+      var s = freshSettings();
+      var p = make(s, { proposerId: "chair1", piId: "chair1" }); // at Gate 1
+      var before = JSON.stringify(p);
+      var r1 = doAction(p, "return", "dean1", s, "");
+      var r2 = doAction(p, "decline", "dean1", s, "   ");
+      return [
+        ["Return with no notes is refused with the exact message", !r1.ok && r1.error === "Please leave feedback for the return."],
+        ["Decline with only spaces is refused with the same message", !r2.ok && r2.error === "Please leave feedback for the return."],
+        ["Nothing about the proposal changed", JSON.stringify(p) === before]
+      ];
+    }},
+
+    { n: 12, title: "A Dean-initiated or Associate Dean-initiated proposal → starts at In development", run: function () {
+      var s = freshSettings();
+      var d = make(s, { proposerId: "dean1", piId: "dean1", supervisorId: "", leaderInitiated: "dean" });
+      var a = make(s, { proposerId: "ad1", piId: "ad1", supervisorId: "", leaderInitiated: "assocDean" });
+      var lateLeader = make(s, { proposerId: "dean1", piId: "dean1", supervisorId: "", leaderInitiated: "dean", sponsorDeadline: "2026-09-15" });
+      return [
+        ["Dean-initiated starts In development", d.status === "development"],
+        ["Associate Dean-initiated starts In development", a.status === "development"],
+        ["A late Dean-initiated intake skips go / no-go too", lateLeader.status === "development"]
+      ];
+    }},
+
+    { n: 13, title: "The Associate Dean signs at a gate → the log shows \"on behalf of the Dean\"", run: function () {
+      var s = freshSettings();
+      var p = make(s, {});
+      act(p, "approve", "chair1", s);
+      act(p, "approve", "ad1", s);
+      var line = p.log[p.log.length - 1].text;
+      return [
+        ["Gate 1 log: " + line, /Approved by the Associate Dean \(.+\) on behalf of the Dean\./.test(line)],
+        ["It moved on to In development", p.status === "development"]
+      ];
+    }},
+
+    { n: 14, title: "Changing a lead-time value in Settings → milestone dates on existing proposals recalculate", run: function () {
+      var s = freshSettings(), D = "2026-12-21";
+      var p = make(s, {});
+      var before = due(p, s, "draftToDean");
+      s.leadTimes.spo.draftToDeanWeeks = 3;
+      var after = due(p, s, "draftToDean");
+      s.leadTimes.spo.finalToSPOBusinessDays = 5;
+      return [
+        ["Draft to the Dean was 2 weeks out (" + before + ")", before === weeksOut(D, 2, s.holidays)],
+        ["After changing it to 3 weeks: " + after, after === weeksOut(D, 3, s.holidays) && after !== before],
+        ["Business-day values recalculate too", due(p, s, "finalToSPO") === businessDaysOut(D, 5, s.holidays)]
+      ];
+    }},
+
+    { n: 15, title: "A Gate 1 decline with notes → status Declined; the item closes", run: function () {
+      var s = freshSettings();
+      var p = make(s, {});
+      act(p, "approve", "chair1", s);
+      act(p, "decline", "dean1", s, "Not a fit this year.");
+      return [
+        ["Status is Declined", p.status === "declined"],
+        ["The notes are saved", p.notes.some(function (n) { return n.kind === "Decline" && n.text === "Not a fit this year."; })],
+        ["Nobody can act on it any more", s.people.every(function (x) { return availableActions(p, x.id, s).length === 0; })],
+        ["Decline is only offered at Gate 1", availableActions(make(s, {}), "chair1", s).indexOf("decline") === -1]
+      ];
+    }},
+
+    { n: 16, title: "A State or local proposal → routes through the Sponsored Programs lane", run: function () {
+      var s = freshSettings();
+      var p = make(s, { funderType: "State or local" });
+      throughGate2(p, s);
+      return [
+        ["Lane is Sponsored Programs", laneOf(p) === "spo"],
+        ["It has the Sponsored Programs milestones", milestones(p, s).some(function (m) { return m.key === "finalToSPO"; })],
+        ["After Gate 2 it waits for the budget package (Approved for submission)", p.status === "approved"]
+      ];
+    }},
+
+    { n: 17, title: "A late intake gets no-go → status Not pursued; the item closes", run: function () {
+      var s = freshSettings();
+      var p = make(s, { sponsorDeadline: "2026-09-30" });
+      var wasGoNoGo = p.status === "goNoGo";
+      var supCant = availableActions(p, "chair1", s).length === 0;
+      act(p, "noGo", "ad1", s, "Not enough time.");
+      var q = make(s, { sponsorDeadline: "2026-09-30", piId: "ad1" });
+      return [
+        ["Late intake goes to go / no-go first", wasGoNoGo],
+        ["The Supervisor can't act until the go / no-go", supCant],
+        ["No-go → Not pursued", p.status === "notPursued"],
+        ["Nobody can act on it any more", s.people.every(function (x) { return availableActions(p, x.id, s).length === 0; })],
+        ["If the Associate Dean is the PI, the Dean decides", availableActions(q, "dean1", s).indexOf("noGo") !== -1 && availableActions(q, "ad1", s).length === 0]
+      ];
+    }},
+
+    // ---- Extra checks for Section 7 rules that aren't numbered in Section 11 ----
+
+    { n: "A", title: "Extra: a return goes back to the reviewer who returned it (at a gate, back to the gate)", run: function () {
+      var s = freshSettings();
+      var p = make(s, {});
+      act(p, "return", "chair1", s, "Clarify the budget");
+      var gmOnly = availableActions(p, "gm1", s).join() === "resubmit" && availableActions(p, "chair1", s).length === 0;
+      act(p, "resubmit", "gm1", s);
+      var backToChair = p.status === "supervisor" && availableActions(p, "chair1", s).indexOf("approve") !== -1;
+      act(p, "approve", "chair1", s);
+      act(p, "return", "ad1", s, "Sharpen the idea");
+      act(p, "resubmit", "gm1", s);
+      return [
+        ["While returned, only the Grant Manager can act (resubmit)", gmOnly],
+        ["Resubmitted → back to the Chair who returned it", backToChair],
+        ["Returned at a gate → back to the gate, where both the Dean and the Associate Dean can act",
+          p.status === "gate1" && availableActions(p, "dean1", s).indexOf("approve") !== -1 && availableActions(p, "ad1", s).indexOf("approve") !== -1]
+      ];
+    }},
+
+    { n: "B", title: "Extra: Dean as first approver skips Gate 1; Associate Dean as first approver sends Gate 1 to the Dean only", run: function () {
+      var s = freshSettings();
+      var d = make(s, { proposerId: "staff1", piId: "staff1", supervisorId: "dean1" });
+      act(d, "approve", "dean1", s);
+      var a = make(s, { proposerId: "staff2", piId: "staff2", supervisorId: "ad1" });
+      act(a, "approve", "ad1", s);
+      return [
+        ["Dean signs the Supervisor step → skips Gate 1 to In development", d.status === "development"],
+        ["Associate Dean signs the Supervisor step → Gate 1", a.status === "gate1"],
+        ["Only the Dean can act at that Gate 1", availableActions(a, "dean1", s).indexOf("approve") !== -1 && availableActions(a, "ad1", s).length === 0]
+      ];
+    }},
+
+    { n: "C", title: "Extra: if the Dean or Associate Dean is the PI, only the other one sees the gates; the Dean signs the IPF", run: function () {
+      var s = freshSettings();
+      var p = make(s, { proposerId: "dean1", piId: "dean1", supervisorId: "", leaderInitiated: "dean" });
+      act(p, "sendToGate2", "gm1", s);
+      var q = make(s, { piId: "ad1" });
+      act(q, "approve", "chair1", s);
+      var chairPI = make(s, { proposerId: "chair1", piId: "chair1", supervisorId: "chair1" });
+      act(chairPI, "approve", "dean1", s);
+      return [
+        ["Dean is PI: the Dean can't approve Gate 2", availableActions(p, "dean1", s).indexOf("approve") === -1],
+        ["Dean is PI: the Associate Dean can", availableActions(p, "ad1", s).indexOf("approve") !== -1],
+        ["Dean is PI: the Dean still signs the Dean line of the IPF", availableActions(p, "dean1", s).indexOf("signIpfDean") !== -1],
+        ["Associate Dean is PI: only the Dean sees Gate 1", availableActions(q, "dean1", s).indexOf("approve") !== -1 && availableActions(q, "ad1", s).length === 0],
+        ["Chair is PI: the Dean signs the Chair line of the IPF", availableActions(chairPI, "dean1", s).indexOf("signIpfChair") !== -1 && availableActions(chairPI, "chair1", s).indexOf("signIpfChair") === -1]
+      ];
+    }}
+  ];
+
+  /* ===================================================================
+     Run everything and show the results
+     =================================================================== */
+  var passed = 0, html = "";
+  CHECKS.forEach(function (c) {
+    var results, crashed = "";
+    try { results = c.run(); } catch (e) { results = []; crashed = e.message; }
+    var ok = !crashed && results.length > 0 && results.every(function (r) { return r[1]; });
+    if (ok) passed++;
+    html += '<section class="card result ' + (ok ? "pass" : "fail") + '"><h2><span class="' + (ok ? "ok" : "bad") + '">' + (ok ? "PASS" : "FAIL") +
+      "</span> <span>" + (typeof c.n === "number" ? "Check " + c.n + ": " : "") + esc(c.title) + "</span></h2><ul>" +
+      results.map(function (r) { return '<li class="' + (r[1] ? "ok" : "bad") + '">' + (r[1] ? "✔ " : "✘ ") + esc(r[0]) + "</li>"; }).join("") +
+      (crashed ? '<li class="bad">Stopped with an error: ' + esc(crashed) + "</li>" : "") + "</ul></section>";
+  });
+  DemoClock.fixed = null;
+  document.getElementById("results").innerHTML = html;
+  var summary = passed + " of " + CHECKS.length + " checks passed";
+  document.getElementById("summary").textContent = summary + (passed === CHECKS.length ? ". Everything works." : ".");
+  document.title = summary;
+
+  function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  </script>
+</body>
+</html>
