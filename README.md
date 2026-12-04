@@ -1,5 +1,19 @@
 # Steward WELL — Grant Pre-Award Routing Demo
 
+**Live demo:** https://davehawkins776.github.io/grant-routing-demo/
+
+## Why I built this
+
+Grant offices at colleges often run pre-award work through email and spreadsheets. Ideas arrive late, deadlines are counted by hand, and a missing signature can surface the day before a sponsor's deadline.
+
+I manage external funding for a College of Business, and I built this demo to show how one shared system can fix that. Every proposal follows the same approval path, every deadline is counted back from the sponsor's due date, and leadership gets a warning before anything becomes urgent.
+
+I built it in Visual Studio Code with Claude as my coding partner, applying what I learned in the Google Data Analytics Professional Certificate.
+
+**What's next:** With support from college leadership, I'm surveying faculty and staff on where they get stuck finding and applying for grants. Their answers will shape version 2, which a pilot group of faculty will test before a college-wide rollout.
+
+— David M. Hawkins, Manager of External Funding & Strategic Partnerships, Delaware State University College of Business
+
 A working demo of how a grant office can run its whole pre-award process in one place:
 
 1. **Staff submit an idea** (the intake form).
